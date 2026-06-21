@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recession Early-Warning Console — COEN807</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9edf2; --grid:rgba(47,93,140,.07); --surface:#ffffff; --surface2:#f5f7fa;
+    --ink:#172230; --muted:#6a7686; --line:#dde3ea;
+    --steel:#2f5d8c; --safe:#1f9d76; --warn:#e0922f; --alert:#c43d3d;
+    --disp:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--body); color:var(--ink); background:var(--bg);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:26px 26px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+  header.top{margin-bottom:22px}
+  .eyebrow{font-family:var(--disp);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--steel);font-weight:600}
+  h1{font-family:var(--disp);font-weight:700;font-size:clamp(26px,4.4vw,40px);line-height:1.05;margin:6px 0 8px;letter-spacing:-.01em}
+  .sub{color:var(--muted);max-width:60ch;font-size:15px}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:start}
+  @media(max-width:840px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card.console{position:sticky;top:18px}
+  @media(max-width:840px){.card.console{position:static}}
+
+  /* presets */
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+  .chipbtn{font-family:var(--body);font-size:12.5px;border:1px solid var(--line);background:var(--surface2);
+    color:var(--ink);border-radius:999px;padding:7px 12px;cursor:pointer;transition:.15s;display:inline-flex;gap:7px;align-items:center}
+  .chipbtn:hover{border-color:var(--steel);color:var(--steel)}
+  .chipbtn .tag{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px}
+  .tag.rec{background:#f6dcdc;color:var(--alert)} .tag.gro{background:#d7efe6;color:var(--safe)}
+  .presetnote{font-size:12.5px;color:var(--muted);min-height:18px;margin:8px 2px 14px}
+  .presetnote b{color:var(--ink)}
+
+  .group{margin-top:16px}
+  .group h3{font-family:var(--disp);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
+  .field label{font-size:13.5px;flex:1}
+  .field .hint{font-size:10.5px;color:var(--muted);display:block;margin-top:1px}
+  .inputwrap{position:relative;flex-shrink:0}
+  .field input{font-family:var(--disp);font-size:14px;width:104px;text-align:right;padding:7px 30px 7px 10px;
+    border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)}
+  .field input:focus{outline:2px solid var(--steel);outline-offset:1px;border-color:var(--steel);background:#fff}
+  .unit{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);pointer-events:none}
+  .computed{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .derived{flex:1;min-width:130px;background:var(--surface2);border:1px dashed var(--line);border-radius:10px;padding:9px 12px}
+  .derived .dk{font-size:11px;color:var(--muted)} .derived .dv{font-family:var(--disp);font-size:17px;font-weight:600}
+
+  /* console */
+  .console h2{font-family:var(--disp);font-size:14px;font-weight:600;margin:0 0 2px}
+  .console .csub{font-size:12px;color:var(--muted);margin-bottom:6px}
+  .gauge{position:relative;width:100%;max-width:330px;margin:2px auto 0}
+  svg{display:block;width:100%;height:auto}
+  .readout{position:absolute;left:0;right:0;bottom:6px;text-align:center}
+  .pct{font-family:var(--disp);font-size:46px;font-weight:700;line-height:1;letter-spacing:-.02em}
+  .pctlabel{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+  .verdict{text-align:center;margin:6px 0 2px}
+  .pill{font-family:var(--disp);font-weight:600;font-size:15px;letter-spacing:.02em;padding:8px 18px;border-radius:999px;display:inline-block}
+  .pill.rec{background:#f6dcdc;color:var(--alert)} .pill.gro{background:#d7efe6;color:var(--safe)}
+
+  .thr{margin:16px 2px 4px}
+  .thr .row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--muted)}
+  .thr .row b{font-family:var(--disp);font-size:15px;color:var(--steel)}
+  input[type=range]{width:100%;accent-color:var(--steel);margin-top:6px}
+  .thrcap{font-size:11.5px;color:var(--muted);margin-top:4px}
+
+  .drivers{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .drivers h4{font-family:var(--disp);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 9px}
+  .bar{display:grid;grid-template-columns:1fr 78px;align-items:center;gap:8px;margin:5px 0;font-size:12.5px}
+  .track{position:relative;height:14px;background:var(--surface2);border-radius:4px;overflow:hidden}
+  .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+  .fill{position:absolute;top:0;bottom:0;height:100%}
+  .bar .nm{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note{font-size:11.5px;color:var(--muted);margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .note b{color:var(--ink)}
+  @media(prefers-reduced-motion:no-preference){
+    #needle,#fillArc,.fill{transition:all .35s cubic-bezier(.4,.0,.2,1)}
+    .pct{transition:color .35s}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">COEN807 · Supervised classification</div>
+    <h1>Recession early-warning console</h1>
+    <p class="sub">Enter an African economy's macro indicators for a given year and the model estimates the probability it falls into recession <b>the following year</b>. Drag the threshold to see how the warning rule trades caught recessions against false alarms.</p>
+  </header>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <section class="card">
+      <div class="presets" id="presets"></div>
+      <div class="presetnote" id="presetnote">Tip: load a real case, or adjust any indicator to see the risk respond.</div>
+      <div id="groups"></div>
+      <div class="computed">
+        <div class="derived"><div class="dk">Trade balance (exports − imports)</div><div class="dv" id="d_trade">—</div></div>
+        <div class="derived"><div class="dk">Twin deficit (fiscal + current acct.)</div><div class="dv" id="d_twin">—</div></div>
+      </div>
+    </section>
+
+    <!-- CONSOLE -->
+    <section class="card console">
+      <h2>Recession risk · next year</h2>
+      <div class="csub">Estimated probability from current indicators</div>
+      <div class="gauge">
+        <svg viewBox="0 0 360 210" aria-hidden="true">
+          <defs>
+            <linearGradient id="riskgrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#1f9d76"/>
+              <stop offset="50%" stop-color="#e0922f"/>
+              <stop offset="100%" stop-color="#c43d3d"/>
+            </linearGradient>
+          </defs>
+          <path d="M 30 185 A 155 155 0 0 1 330 185" fill="none" stroke="#e6eaef" stroke-width="22" stroke-linecap="round"/>
+          <path id="fillArc" d="" fill="none" stroke="url(#riskgrad)" stroke-width="22" stroke-linecap="round"/>
+          <line id="thrTick" x1="180" y1="30" x2="180" y2="58" stroke="#2f5d8c" stroke-width="3"/>
+          <text id="thrLbl" x="180" y="22" text-anchor="middle" font-size="10" fill="#2f5d8c" font-family="Space Grotesk">thr</text>
+          <line id="needle" x1="180" y1="185" x2="180" y2="55" stroke="#172230" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="180" cy="185" r="8" fill="#172230"/>
+        </svg>
+        <div class="readout"><div class="pct" id="pct">—</div><div class="pctlabel">probability</div></div>
+      </div>
+      <div class="verdict"><span class="pill" id="pill">—</span></div>
+
+      <div class="thr">
+        <div class="row"><span>Warning threshold</span><b id="thrVal">0.16</b></div>
+        <input type="range" id="thr" min="5" max="95" value="16">
+        <div class="thrcap" id="thrCap">Flag a warning when risk ≥ threshold.</div>
+      </div>
+
+      <div class="drivers">
+        <h4>What's moving this estimate</h4>
+        <div id="bars"></div>
+      </div>
+
+      <p class="note">This runs the project's <b>logistic-regression</b> model exactly in your browser (16 standardised indicators → sigmoid). The stronger random forest needs a server. Output is a <b>modest</b> early-warning signal learned from 1980–2014 African data — a teaching demo, not financial advice.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+const MODEL = {"features":["Real GDP growth (annual %)","Final consumption expenditure  (% of GDP)","General government final consumption expenditure (% of GDP)","Household final consumption expenditure  (% of GDP)","Gross capital formation (% of GDP)","Gross capital formation, Private sector (% GDP)","Gross capital formation, Public sector (% GDP)","Exports of goods and services (% of GDP)","Imports of goods and services (% of GDP)","Central government, Fiscal Balance (% of GDP)","Central government, total revenue and grants  (% of GDP)","Central government, total expenditure and net lending  (% of GDP)","Current account balance (As % of GDP)","Inflation, consumer prices (annual %)","trade_balance_pct_gdp","twin_deficit_pct_gdp"],
+"raw_inputs":["Real GDP growth (annual %)","Final consumption expenditure  (% of GDP)","General government final consumption expenditure (% of GDP)","Household final consumption expenditure  (% of GDP)","Gross capital formation (% of GDP)","Gross capital formation, Private sector (% GDP)","Gross capital formation, Public sector (% GDP)","Exports of goods and services (% of GDP)","Imports of goods and services (% of GDP)","Central government, Fiscal Balance (% of GDP)","Central government, total revenue and grants  (% of GDP)","Central government, total expenditure and net lending  (% of GDP)","Current account balance (As % of GDP)","Inflation, consumer prices (annual %)"],
+"short":{"Real GDP growth (annual %)":"GDP growth (curr.)","Final consumption expenditure  (% of GDP)":"Final consumption","General government final consumption expenditure (% of GDP)":"Govt consumption","Household final consumption expenditure  (% of GDP)":"Household consumption","Gross capital formation (% of GDP)":"Capital formation","Gross capital formation, Private sector (% GDP)":"Capital form. (priv.)","Gross capital formation, Public sector (% GDP)":"Capital form. (pub.)","Exports of goods and services (% of GDP)":"Exports","Imports of goods and services (% of GDP)":"Imports","Central government, Fiscal Balance (% of GDP)":"Fiscal balance","Central government, total revenue and grants  (% of GDP)":"Govt revenue","Central government, total expenditure and net lending  (% of GDP)":"Govt expenditure","Current account balance (As % of GDP)":"Current account","Inflation, consumer prices (annual %)":"Inflation","trade_balance_pct_gdp":"Trade balance","twin_deficit_pct_gdp":"Twin deficit"},
+"impute_median":[4.02,81.09,13.92,66.07,18.57,8.095,7.7,22.17,31.21,-3.18,19.24,22.625,-4.625,7.03,-7.88,-7.97],
+"scaler_mean":[3.878808,79.484633,14.801035,64.683559,20.124625,10.4691,9.499579,27.58454,37.060312,-3.518985,21.773313,25.130477,-5.185195,12.752236,-9.475771,-8.671525],
+"scaler_scale":[8.003815,24.69113,7.304472,23.397437,10.876615,8.481558,8.767104,19.001818,23.159173,7.753438,11.931974,12.68665,10.212793,25.8109,19.227571,14.497253],
+"coef":[-0.041855,-0.01573,0.212405,-0.084038,0.498038,-0.58135,-0.80864,0.049611,-0.24443,-0.439134,-0.050978,0.03205,-0.148045,-0.027613,0.343439,0.17756],
+"intercept":-1.784399,"default_threshold":0.165,
+"feature_stats":{"Real GDP growth (annual %)":{"median":4.02,"p5":-5.07,"p95":11.82},"Final consumption expenditure  (% of GDP)":{"median":81.09,"p5":38.79,"p95":113.93},"General government final consumption expenditure (% of GDP)":{"median":13.92,"p5":5.07,"p95":28.71},"Household final consumption expenditure  (% of GDP)":{"median":66.07,"p5":27.44,"p95":95.68},"Gross capital formation (% of GDP)":{"median":18.57,"p5":6.14,"p95":39.33},"Gross capital formation, Private sector (% GDP)":{"median":8.09,"p5":1.29,"p95":27.22},"Gross capital formation, Public sector (% GDP)":{"median":7.7,"p5":0.25,"p95":24.59},"Exports of goods and services (% of GDP)":{"median":22.17,"p5":5.9,"p95":62.83},"Imports of goods and services (% of GDP)":{"median":31.21,"p5":12.57,"p95":75.89},"Central government, Fiscal Balance (% of GDP)":{"median":-3.18,"p5":-13.87,"p95":5.76},"Central government, total revenue and grants  (% of GDP)":{"median":19.24,"p5":8.91,"p95":44.1},"Central government, total expenditure and net lending  (% of GDP)":{"median":22.62,"p5":10.64,"p95":46.76},"Current account balance (As % of GDP)":{"median":-4.62,"p5":-21.32,"p95":9.28},"Inflation, consumer prices (annual %)":{"median":7.03,"p5":-1.25,"p95":44.95}},
+"examples":[{"country":"Nigeria","year":2015,"actual_recession":true,"next_growth":-1.58,"values":{"Real GDP growth (annual %)":2.65,"Final consumption expenditure  (% of GDP)":84.64,"General government final consumption expenditure (% of GDP)":6.69,"Household final consumption expenditure  (% of GDP)":77.96,"Gross capital formation (% of GDP)":15.49,"Gross capital formation, Private sector (% GDP)":12.95,"Gross capital formation, Public sector (% GDP)":2.54,"Exports of goods and services (% of GDP)":10.66,"Imports of goods and services (% of GDP)":10.79,"Central government, Fiscal Balance (% of GDP)":-2.47,"Central government, total revenue and grants  (% of GDP)":3.21,"Central government, total expenditure and net lending  (% of GDP)":5.68,"Current account balance (As % of GDP)":-3.19,"Inflation, consumer prices (annual %)":9.01}},
+{"country":"Botswana","year":2018,"actual_recession":false,"next_growth":2.97,"values":{"Real GDP growth (annual %)":4.48,"Final consumption expenditure  (% of GDP)":69.4,"General government final consumption expenditure (% of GDP)":18.2,"Household final consumption expenditure  (% of GDP)":51.2,"Gross capital formation (% of GDP)":29.43,"Gross capital formation, Private sector (% GDP)":22.17,"Gross capital formation, Public sector (% GDP)":7.27,"Exports of goods and services (% of GDP)":40.34,"Imports of goods and services (% of GDP)":39.17,"Central government, Fiscal Balance (% of GDP)":-4.61,"Central government, total revenue and grants  (% of GDP)":27.73,"Central government, total expenditure and net lending  (% of GDP)":32.33,"Current account balance (As % of GDP)":0.63,"Inflation, consumer prices (annual %)":3.23}},
+{"country":"Libya","year":2019,"actual_recession":true,"next_growth":-60.28,"values":{"Real GDP growth (annual %)":9.89,"Final consumption expenditure  (% of GDP)":39.6,"General government final consumption expenditure (% of GDP)":31.1,"Household final consumption expenditure  (% of GDP)":8.5,"Gross capital formation (% of GDP)":35.3,"Gross capital formation, Private sector (% GDP)":22.85,"Gross capital formation, Public sector (% GDP)":12.45,"Exports of goods and services (% of GDP)":75.0,"Imports of goods and services (% of GDP)":49.9,"Central government, Fiscal Balance (% of GDP)":2.19,"Central government, total revenue and grants  (% of GDP)":75.2,"Central government, total expenditure and net lending  (% of GDP)":73.01,"Current account balance (As % of GDP)":9.3,"Inflation, consumer prices (annual %)":-2.2}}]};
+
+const F = MODEL.features, RAW = MODEL.raw_inputs, S = MODEL.short, ST = MODEL.feature_stats;
+const FI = f => F.indexOf(f);
+const isGDP = f => f.includes("% of GDP") || f.includes("% GDP");
+const GROUPS = [
+  {t:"Output & prices", items:["Real GDP growth (annual %)","Inflation, consumer prices (annual %)"]},
+  {t:"Spending (% of GDP)", items:["Final consumption expenditure  (% of GDP)","General government final consumption expenditure (% of GDP)","Household final consumption expenditure  (% of GDP)"]},
+  {t:"Investment (% of GDP)", items:["Gross capital formation (% of GDP)","Gross capital formation, Private sector (% GDP)","Gross capital formation, Public sector (% GDP)"]},
+  {t:"Trade (% of GDP)", items:["Exports of goods and services (% of GDP)","Imports of goods and services (% of GDP)"]},
+  {t:"Government budget (% of GDP)", items:["Central government, Fiscal Balance (% of GDP)","Central government, total revenue and grants  (% of GDP)","Central government, total expenditure and net lending  (% of GDP)"]},
+  {t:"External balance (% of GDP)", items:["Current account balance (As % of GDP)"]},
+];
+
+// build inputs
+const groupsEl = document.getElementById("groups");
+GROUPS.forEach(g=>{
+  const sec=document.createElement("div"); sec.className="group";
+  sec.innerHTML=`<h3>${g.t}</h3>`;
+  g.items.forEach(f=>{
+    const st=ST[f]; const unit=isGDP(f)?"% GDP":"%";
+    const row=document.createElement("div"); row.className="field";
+    row.innerHTML=`<label>${S[f]}<span class="hint">typical ${st.p5} to ${st.p95}</span></label>
+      <div class="inputwrap"><input type="number" step="0.1" data-f="${f}" value="${st.median}"><span class="unit">${unit}</span></div>`;
+    sec.appendChild(row);
+  });
+  groupsEl.appendChild(sec);
+});
+const inputs = [...document.querySelectorAll("input[data-f]")];
+inputs.forEach(i=>i.addEventListener("input",()=>{clearPreset();update();}));
+
+// presets
+const presetsEl=document.getElementById("presets");
+MODEL.examples.forEach((ex,idx)=>{
+  const b=document.createElement("button"); b.className="chipbtn";
+  b.innerHTML=`${ex.country} ${ex.year} <span class="tag ${ex.actual_recession?'rec':'gro'}">${ex.actual_recession?'recession':'growth'}</span>`;
+  b.addEventListener("click",()=>loadExample(idx));
+  presetsEl.appendChild(b);
+});
+const resetB=document.createElement("button"); resetB.className="chipbtn"; resetB.textContent="Reset to typical";
+resetB.addEventListener("click",()=>{inputs.forEach(i=>i.value=ST[i.dataset.f].median);clearPreset();update();});
+presetsEl.appendChild(resetB);
+
+function loadExample(idx){
+  const ex=MODEL.examples[idx];
+  inputs.forEach(i=>{const v=ex.values[i.dataset.f]; i.value = (v==null?ST[i.dataset.f].median:v);});
+  const out=ex.actual_recession?`a <b>recession</b> (growth ${ex.next_growth}%)`:`<b>growth</b> (${ex.next_growth}%)`;
+  document.getElementById("presetnote").innerHTML=`Loaded <b>${ex.country} ${ex.year}</b>. What actually happened the next year: ${out}. Compare it with the model's estimate →`;
+  update();
+}
+function clearPreset(){document.getElementById("presetnote").innerHTML="Tip: load a real case, or adjust any indicator to see the risk respond.";}
+
+// threshold
+const thr=document.getElementById("thr");
+thr.value = Math.round(MODEL.default_threshold*100);
+thr.addEventListener("input",update);
+
+function predict(){
+  const vals={};
+  inputs.forEach(i=>{let v=parseFloat(i.value); if(isNaN(v)) v=MODEL.impute_median[FI(i.dataset.f)]; vals[i.dataset.f]=v;});
+  const exp=vals["Exports of goods and services (% of GDP)"], imp=vals["Imports of goods and services (% of GDP)"];
+  const fis=vals["Central government, Fiscal Balance (% of GDP)"], ca=vals["Current account balance (As % of GDP)"];
+  vals["trade_balance_pct_gdp"]=exp-imp; vals["twin_deficit_pct_gdp"]=fis+ca;
+  let logit=MODEL.intercept; const contribs=[];
+  F.forEach((f,i)=>{let x=vals[f]; if(x==null||isNaN(x)) x=MODEL.impute_median[i];
+    const z=(x-MODEL.scaler_mean[i])/MODEL.scaler_scale[i]; const c=MODEL.coef[i]*z;
+    logit+=c; contribs.push({f,c});});
+  return {p:1/(1+Math.exp(-logit)), contribs, trade:vals.trade_balance_pct_gdp, twin:vals.twin_deficit_pct_gdp};
+}
+
+// gauge geometry
+const R=155, CX=180, CY=185;
+function pt(p){const a=Math.PI*(1-p); return [CX+R*Math.cos(a), CY-R*Math.sin(a)];}
+function riskColor(p){return p<.34?"#1f9d76":p<.6?"#e0922f":"#c43d3d";}
+
+function update(){
+  const {p,contribs,trade,twin}=predict();
+  const t=thr.value/100;
+  // gauge fill arc 0..p
+  const [ex,ey]=pt(p); const large = p>0.5?1:0;
+  document.getElementById("fillArc").setAttribute("d",`M 30 185 A ${R} ${R} 0 ${large} 1 ${ex} ${ey}`);
+  // needle
+  const [nx,ny]=pt(p);
+  const ndl=document.getElementById("needle"); ndl.setAttribute("x2",CX+(nx-CX)*0.82); ndl.setAttribute("y2",CY+(ny-CY)*0.82);
+  // threshold tick
+  const [tx,ty]=pt(t); const [tx2,ty2]=[CX+(tx-CX)*1.12,CY+(ty-CY)*1.12];
+  const tk=document.getElementById("thrTick"); tk.setAttribute("x1",CX+(tx-CX)*0.86);tk.setAttribute("y1",CY+(ty-CY)*0.86);tk.setAttribute("x2",tx2);tk.setAttribute("y2",ty2);
+  const tl=document.getElementById("thrLbl"); tl.setAttribute("x",CX+(tx-CX)*1.2); tl.setAttribute("y",CY+(ty-CY)*1.2+3);
+  // readout
+  const pctEl=document.getElementById("pct"); pctEl.textContent=Math.round(p*100)+"%"; pctEl.style.color=riskColor(p);
+  document.getElementById("thrVal").textContent=t.toFixed(2);
+  // verdict
+  const warn = p>=t; const pill=document.getElementById("pill");
+  pill.className="pill "+(warn?"rec":"gro"); pill.textContent=warn?"Recession warning":"No warning";
+  document.getElementById("thrCap").textContent = warn
+    ? `Risk ${(p*100).toFixed(0)}% ≥ threshold ${(t*100).toFixed(0)}% → warning raised.`
+    : `Risk ${(p*100).toFixed(0)}% < threshold ${(t*100).toFixed(0)}% → no warning. Lower the threshold to catch more (with more false alarms).`;
+  // derived chips
+  document.getElementById("d_trade").textContent=trade.toFixed(1)+" % GDP";
+  document.getElementById("d_twin").textContent=twin.toFixed(1)+" % GDP";
+  // drivers
+  const top=[...contribs].sort((a,b)=>Math.abs(b.c)-Math.abs(a.c)).slice(0,5);
+  const maxc=Math.max(...top.map(d=>Math.abs(d.c)),1e-6);
+  document.getElementById("bars").innerHTML=top.map(d=>{
+    const w=Math.abs(d.c)/maxc*50, pos=d.c>0;
+    const col=pos?"#c43d3d":"#1f9d76";
+    const style=pos?`left:50%;width:${w}%;background:${col}`:`right:50%;width:${w}%;background:${col}`;
+    const sign=pos?"+raises":"−lowers";
+    return `<div class="bar"><div class="track"><div class="mid"></div><div class="fill" style="${style}"></div></div>
+      <div class="nm" title="${S[d.f]}">${S[d.f]}</div></div>`;
+  }).join("");
+}
+loadExample(0);
+</script>
+</body>
+</html>
